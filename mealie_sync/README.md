@@ -1,5 +1,7 @@
 # NoteDiscovery — Mealie Intelligent Sync Plugin
 
+**Version:** `1.0.1` · **Author:** Radiotechniman · **Contributor:** Gemini
+
 A self-contained (single-file, zero-dependency) plugin for **[NoteDiscovery](https://github.com/gamosoft/NoteDiscovery)** that periodically fetches data from **[Mealie](https://mealie.io/)** and transforms it into an intelligently linked Markdown knowledge base.
 
 ## What makes this sync "intelligent"?
@@ -152,3 +154,10 @@ The plugin automatically mounts endpoints under `/api/plugins/mealie_sync/`:
 ```bash
 python3 -m unittest -v test_mealie_sync.py
 ```
+
+---
+
+## Credits
+
+- **Author:** Radiotechniman
+- **Contributor:** Gemini

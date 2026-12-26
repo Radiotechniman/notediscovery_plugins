@@ -588,6 +588,9 @@ class MealieSyncIntegrationTests(unittest.TestCase):
         spec.loader.exec_module(module)
 
         plugin = module.Plugin()
+        self.assertEqual(plugin.version, "1.0.1")
+        self.assertEqual(plugin.author, "Radiotechniman")
+        self.assertIn("Gemini", plugin.contributors)
         ctx = FakeContext(
             self.notes_dir,
             config={

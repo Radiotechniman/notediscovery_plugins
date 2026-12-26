@@ -2,6 +2,10 @@
 Mealie Intelligent Sync Plugin for NoteDiscovery
 ================================================
 
+Version: 1.0.1
+Author: Radiotechniman
+Contributor: Gemini
+
 Periodically fetches recipes, meal plans, shopping lists, and cookbooks from
 a self-hosted Mealie instance and organizes them into an intelligently linked
 Markdown knowledge base in NoteDiscovery.
@@ -90,6 +94,10 @@ except ImportError:  # pragma: no cover - fallback outside FastAPI runtime
     HTTPException = None  # type: ignore
     Query = None  # type: ignore
 
+
+__version__ = "1.0.1"
+__author__ = "Radiotechniman"
+__contributors__ = ["Gemini"]
 
 USER_NOTES_START = "<!-- mealie:user-notes:start -->"
 USER_NOTES_END = "<!-- mealie:user-notes:end -->"
@@ -866,7 +874,7 @@ class MealieClient:
         return {
             "Authorization": f"Bearer {self.token}",
             "Accept": accept,
-            "User-Agent": "NoteDiscovery-MealieSync/1.0",
+            "User-Agent": f"NoteDiscovery-MealieSync/{__version__}",
         }
 
     def _request_bytes(self, path: str, params: Optional[Dict[str, Any]] = None, accept: str = "application/json") -> bytes:
@@ -2203,7 +2211,9 @@ class Plugin:
 
     def __init__(self):
         self.name = "Mealie Sync"
-        self.version = "1.0.0"
+        self.version = __version__
+        self.author = __author__
+        self.contributors = list(__contributors__)
         self.description = (
             "Periodically syncs recipes, meal plans, shopping lists, and cookbooks "
             "from Mealie into an intelligently linked NoteDiscovery knowledge base."
@@ -2240,7 +2250,8 @@ class Plugin:
             return
 
         self.log.info(
-            "Mealie Sync ready: url=%s, folder=%s, interval=%d min",
+            "Mealie Sync v%s ready: url=%s, folder=%s, interval=%d min",
+            self.version,
             self.cfg.url,
             self.cfg.target_folder,
             self.cfg.sync_interval_minutes,
@@ -2343,6 +2354,8 @@ class Plugin:
             return {
                 "plugin": self.name,
                 "version": self.version,
+                "author": self.author,
+                "contributors": self.contributors,
                 "enabled": self.enabled,
                 "configured": self.cfg.is_configured,
                 "syncing": self._is_syncing,
