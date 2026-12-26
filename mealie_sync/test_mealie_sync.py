@@ -1,0 +1,578 @@
+"""Unit & integration tests for mealie_sync NoteDiscovery plugin."""
+
+from __future__ import annotations
+
+import io
+import json
+import logging
+import os
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+from unittest import mock
+from urllib.parse import parse_qs, urlparse
+
+import mealie_sync as ms
+
+
+# ---------------------------------------------------------------------------
+# Mock Mealie HTTP Server (Stdlib only)
+# ---------------------------------------------------------------------------
+
+class MockMealieState:
+    def __init__(self, today: date):
+        self.token = "secret-test-token"
+        self.detail_fetches: List[str] = []
+        self.recipes: Dict[str, Dict[str, Any]] = {
+            "kip-kerrie": {
+                "id": "rec-1",
+                "slug": "kip-kerrie",
+                "name": "Kip Kerrie met Rijst",
+                "description": "Romige kip kerrie\nPerfect voor doordeweeks.",
+                "image": "abc.webp",
+                "prepTime": "10 minuten",
+                "cookTime": "15 minuten",
+                "totalTime": "PT25M",
+                "recipeServings": 4,
+                "rating": 5,
+                "lastMade": (today - timedelta(days=20)).isoformat() + "T18:00:00Z",
+                "dateUpdated": "2026-12-01T10:00:00Z",
+                "orgURL": "https://example.com/kip-kerrie",
+                "recipeCategory": [{"id": "c1", "name": "Diner"}, {"id": "c2", "name": "Aziatisch"}],
+                "tags": [{"id": "t1", "name": "Doordeweeks"}],
+                "tools": [{"id": "tl1", "name": "Wok"}],
+                "nutrition": {
+                    "calories": "420 kcal",
+                    "proteinContent": "34 g",
+                    "carbohydrateContent": "45 g",
+                    "fatContent": "11 g",
+                },
+                "recipeIngredient": [
+                    {"title": "Basis", "quantity": 500, "unit": {"abbreviation": "g", "name": "gram"}, "food": {"name": "kipfilet"}, "note": "in blokjes", "display": "500 g kipfilet, in blokjes"},
+                    {"title": "Basis", "quantity": 2, "unit": {"name": "teentjes"}, "food": {"name": "knoflook"}, "display": "2 teentjes knoflook"},
+                    {"title": "Saus", "quantity": 200, "unit": {"abbreviation": "ml"}, "food": {"name": "kokosmelk"}, "display": "200 ml kokosmelk"},
+                    {"title": "Saus", "quantity": 1, "unit": {"name": "snufje"}, "food": {"name": "zout"}, "display": "1 snufje zout"},
+                ],
+                "recipeInstructions": [
+                    {"id": "s1", "title": "Voorbereiden", "summary": "Snijden", "text": "Snijd de kip in blokjes."},
+                    {"id": "s2", "title": "Koken", "summary": "Bakken", "text": "Bak de kip met knoflook en voeg kokosmelk toe."},
+                ],
+                "notes": [
+                    {"title": "Serveertip", "text": "Lekker met koriander en naan."},
+                ],
+            },
+            "thaise-kip-soep": {
+                "id": "rec-2",
+                "slug": "thaise-kip-soep",
+                "name": "Thaise Kip Kokossoep",
+                "description": "Kruidige soep met kip en kokosmelk.",
+                "image": None,
+                "prepTime": "15 min",
+                "cookTime": "15 min",
+                "totalTime": "30 minuten",
+                "recipeServings": 4,
+                "rating": 4,
+                "lastMade": None,
+                "dateUpdated": "2026-12-02T10:00:00Z",
+                "orgURL": "",
+                "recipeCategory": [{"id": "c1", "name": "Diner"}, {"id": "c2", "name": "Aziatisch"}],
+                "tags": [{"id": "t1", "name": "Doordeweeks"}, {"id": "t2", "name": "Soep"}],
+                "tools": [{"id": "tl2", "name": "Soeppan"}],
+                "nutrition": {"calories": "310 kcal", "proteinContent": "26 g"},
+                "recipeIngredient": [
+                    {"quantity": 400, "unit": {"abbreviation": "g"}, "food": {"name": "kipfilet"}, "display": "400 g kipfilet"},
+                    {"quantity": 400, "unit": {"abbreviation": "ml"}, "food": {"name": "kokosmelk"}, "display": "400 ml kokosmelk"},
+                    {"quantity": 2, "unit": {"name": "teentjes"}, "food": {"name": "knoflook"}, "display": "2 teentjes knoflook"},
+                ],
+                "recipeInstructions": [
+                    {"id": "s1", "title": "", "text": "Breng bouillon en kokosmelk aan de kook met kip."},
+                ],
+                "notes": [],
+            },
+            "appeltaart": {
+                "id": "rec-3",
+                "slug": "appeltaart",
+                "name": "Oma's Appeltaart",
+                "description": "Klassieke Hollandse appeltaart.",
+                "image": None,
+                "prepTime": "35 min",
+                "cookTime": "1 uur",
+                "totalTime": None,
+                "recipeServings": 10,
+                "rating": 5,
+                "lastMade": (today - timedelta(days=60)).isoformat(),
+                "dateUpdated": "2026-12-03T10:00:00Z",
+                "recipeCategory": [{"id": "c3", "name": "Gebak"}],
+                "tags": [{"id": "t3", "name": "Weekend"}],
+                "tools": [{"id": "tl3", "name": "Springvorm"}],
+                "nutrition": {"calories": "390 kcal", "proteinContent": "5 g"},
+                "recipeIngredient": [
+                    {"quantity": 6, "food": {"name": "appels"}, "display": "6 appels"},
+                    {"quantity": 2, "unit": {"name": "tl"}, "food": {"name": "kaneel"}, "display": "2 tl kaneel"},
+                    {"quantity": 1, "unit": {"name": "snufje"}, "food": {"name": "zout"}, "display": "1 snufje zout"},
+                ],
+                "recipeInstructions": [
+                    {"id": "s1", "title": "", "text": "Maak het deeg en bak 60 minuten op 175°C."},
+                ],
+                "notes": [],
+            },
+        }
+        self.mealplans: List[Dict[str, Any]] = [
+            {
+                "id": 10,
+                "date": today.isoformat(),
+                "entryType": "dinner",
+                "recipeId": "rec-1",
+                "recipe": {"id": "rec-1", "slug": "kip-kerrie", "name": "Kip Kerrie met Rijst"},
+                "title": "",
+                "text": "Extra rijst koken",
+            },
+            {
+                "id": 11,
+                "date": (today + timedelta(days=2)).isoformat(),
+                "entryType": "dinner",
+                "recipeId": "rec-2",
+                "recipe": {"id": "rec-2", "slug": "thaise-kip-soep", "name": "Thaise Kip Kokossoep"},
+                "title": "",
+                "text": "",
+            },
+        ]
+        self.shopping_lists: Dict[str, Dict[str, Any]] = {
+            "shop-1": {
+                "id": "shop-1",
+                "name": "Weekboodschappen",
+                "listItems": [
+                    {
+                        "id": "i1",
+                        "position": 1,
+                        "checked": False,
+                        "display": "500 g kipfilet",
+                        "label": {"id": "l1", "name": "Vlees & Vis"},
+                        "recipeReferences": [{"recipeId": "rec-1"}],
+                    },
+                    {
+                        "id": "i2",
+                        "position": 2,
+                        "checked": False,
+                        "display": "400 ml kokosmelk",
+                        "label": {"id": "l2", "name": "Wereldkeuken"},
+                        "recipeReferences": [{"recipeId": "rec-1"}, {"recipeId": "rec-2"}],
+                    },
+                    {
+                        "id": "i3",
+                        "position": 3,
+                        "checked": True,
+                        "display": "2 teentjes knoflook",
+                        "label": {"id": "l3", "name": "Groente"},
+                        "recipeReferences": [],
+                    },
+                ],
+            }
+        }
+        self.cookbooks: List[Dict[str, Any]] = [
+            {
+                "id": "cb-1",
+                "name": "Snelle Aziatische Avonden",
+                "description": "Favoriete Aziatische gerechten voor doordeweeks.",
+                "categories": [{"id": "c2", "name": "Aziatisch"}],
+                "tags": [],
+                "tools": [],
+                "requireAllCategories": False,
+                "requireAllTags": False,
+            }
+        ]
+        self.fake_webp = b"RIFF\x18\x00\x00\x00WEBPVP8 fakeimagebytes"
+
+
+class FakeHTTPResponse:
+    def __init__(self, body: bytes, status: int = 200):
+        self._body = body
+        self.status = status
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self) -> "FakeHTTPResponse":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        return False
+
+
+def make_mock_urlopen(state: MockMealieState):
+    def fake_urlopen(req: urllib.request.Request, timeout: float = 15, context: Any = None):
+        auth = req.get_header("Authorization") or ""
+        parsed = urlparse(req.full_url)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
+
+        def json_resp(payload: Any) -> FakeHTTPResponse:
+            return FakeHTTPResponse(json.dumps(payload).encode("utf-8"), status=200)
+
+        def http_err(code: int, payload: Any) -> None:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                code,
+                str(payload),
+                hdrs={},
+                fp=io.BytesIO(json.dumps(payload).encode("utf-8")),
+            )
+
+        if auth != f"Bearer {state.token}":
+            http_err(401, {"detail": "Unauthorized"})
+
+        if path == "/api/app/about":
+            return json_resp({"version": "v2.5.0", "production": True})
+
+        if path == "/api/recipes":
+            # Simulate pagination (2 per page) to test pagination logic
+            all_items = [
+                {
+                    "id": r["id"],
+                    "slug": r["slug"],
+                    "name": r["name"],
+                    "dateUpdated": r["dateUpdated"],
+                }
+                for r in state.recipes.values()
+            ]
+            page = int(qs.get("page", ["1"])[0])
+            per_page = 2
+            total_pages = max(1, (len(all_items) + per_page - 1) // per_page)
+            start = (page - 1) * per_page
+            return json_resp(
+                {
+                    "page": page,
+                    "perPage": per_page,
+                    "total": len(all_items),
+                    "total_pages": total_pages,
+                    "items": all_items[start : start + per_page],
+                }
+            )
+
+        if path.startswith("/api/recipes/"):
+            slug = path.split("/api/recipes/", 1)[1]
+            if slug in state.recipes:
+                state.detail_fetches.append(slug)
+                return json_resp(state.recipes[slug])
+            http_err(404, {"detail": "Not found"})
+
+        if path.startswith("/api/media/recipes/") and path.endswith("/min-original.webp"):
+            return FakeHTTPResponse(state.fake_webp, status=200)
+
+        if path == "/api/households/mealplans":
+            return json_resp({"page": 1, "total_pages": 1, "items": state.mealplans})
+
+        if path == "/api/households/shopping/lists":
+            summaries = [{"id": v["id"], "name": v["name"]} for v in state.shopping_lists.values()]
+            return json_resp({"page": 1, "total_pages": 1, "items": summaries})
+
+        if path.startswith("/api/households/shopping/lists/"):
+            lid = path.split("/api/households/shopping/lists/", 1)[1]
+            if lid in state.shopping_lists:
+                return json_resp(state.shopping_lists[lid])
+            http_err(404, {"detail": "Not found"})
+
+        if path == "/api/households/cookbooks":
+            return json_resp({"page": 1, "total_pages": 1, "items": state.cookbooks})
+
+        http_err(404, {"detail": f"Unknown path: {path}"})
+
+    return fake_urlopen
+
+
+class FakeContext:
+    """Mimics NoteDiscovery's PluginContext including write_note/read_note hooks."""
+
+    def __init__(self, notes_dir: Path, config: Optional[Dict[str, Any]] = None):
+        self.notes_dir = notes_dir
+        self.config = config or {}
+        self.logger = logging.getLogger("test.mealie_sync")
+        self.write_note_calls: List[str] = []
+
+    def read_note(self, rel_path: str) -> Optional[str]:
+        p = self.notes_dir / rel_path
+        return p.read_text(encoding="utf-8") if p.exists() else None
+
+    def write_note(self, rel_path: str, content: str) -> None:
+        p = self.notes_dir / rel_path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+        self.write_note_calls.append(rel_path)
+
+
+# ---------------------------------------------------------------------------
+# Unit Tests for Pure Intelligence Helpers
+# ---------------------------------------------------------------------------
+
+class HelperTests(unittest.TestCase):
+    def test_parse_duration_minutes(self):
+        self.assertEqual(ms.parse_duration_minutes("PT30M"), 30)
+        self.assertEqual(ms.parse_duration_minutes("PT1H15M"), 75)
+        self.assertEqual(ms.parse_duration_minutes("P1DT2H"), 1560)
+        self.assertEqual(ms.parse_duration_minutes("45 minuten"), 45)
+        self.assertEqual(ms.parse_duration_minutes("1 uur 20 min"), 80)
+        self.assertEqual(ms.parse_duration_minutes("1.5 hours"), 90)
+        self.assertEqual(ms.parse_duration_minutes("20"), 20)
+        self.assertIsNone(ms.parse_duration_minutes(""))
+        self.assertIsNone(ms.parse_duration_minutes(None))
+
+    def test_normalize_ingredient_filters_pantry_stopwords(self):
+        self.assertIsNone(ms.normalize_ingredient_token({"food": {"name": "zout"}}))
+        self.assertIsNone(ms.normalize_ingredient_token({"food": {"name": "Olive Oil"}}))
+        self.assertEqual(ms.normalize_ingredient_token({"food": {"name": "Kipfilet"}}), "kipfilet")
+        self.assertEqual(
+            ms.normalize_ingredient_token({"note": "400 g rode paprika, in reepjes"}),
+            "rode paprika",
+        )
+
+    def test_user_notes_preservation(self):
+        md = (
+            "# Recept\n\n---\n\n"
+            f"{ms.USER_NOTES_START}\n"
+            "## Eigen notities\n\n"
+            "Extra scheutje ketjap maakt het nog lekkerder!\n"
+            f"{ms.USER_NOTES_END}\n"
+        )
+        block = ms.extract_user_notes_block(md)
+        self.assertIsNotNone(block)
+        self.assertIn("Extra scheutje ketjap", block)
+
+    def test_yaml_frontmatter_escaping(self):
+        fm = ms.render_frontmatter({
+            "title": "Oma's Taart: Speciaal #1",
+            "tags": ["mealie", "mealie/snel"],
+            "rating": 5,
+            "empty": "",
+        })
+        self.assertIn('title: "Oma\'s Taart: Speciaal #1"', fm)
+        self.assertIn("  - mealie/snel", fm)
+        self.assertNotIn("empty:", fm)
+
+
+# ---------------------------------------------------------------------------
+# Full Integration Tests Against Mock Mealie Server
+# ---------------------------------------------------------------------------
+
+class MealieSyncIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.today = date(2026, 12, 26)
+        self.state = MockMealieState(self.today)
+        self.base_url = "http://mealie.local:9000"
+        self.patcher = mock.patch("urllib.request.urlopen", side_effect=make_mock_urlopen(self.state))
+        self.patcher.start()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.notes_dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.patcher.stop()
+        self.tmp.cleanup()
+
+    def _make_engine(self, **cfg_overrides):
+        ctx_cfg = {
+            "plugins": {
+                "mealie_sync": {
+                    "url": self.base_url,
+                    "api_token": self.state.token,
+                    "sync_interval_minutes": 0,
+                    "sync_on_startup": False,
+                    **cfg_overrides,
+                }
+            }
+        }
+        ctx = FakeContext(self.notes_dir, config=ctx_cfg)
+        cfg = ms.MealieSyncConfig.load(ctx.config)
+        client = ms.MealieClient(cfg, ctx.logger)
+        vault = ms.VaultAdapter(ctx, self.notes_dir, ctx.logger)
+        return ms.MealieSyncEngine(cfg, client, vault, ctx.logger), ctx
+
+    def test_full_intelligent_sync_and_incremental_behavior(self):
+        engine, ctx = self._make_engine()
+        stats1 = engine.sync(today=self.today)
+
+        self.assertEqual(stats1.errors, [])
+        self.assertEqual(stats1.recipes_total, 3)
+        self.assertEqual(stats1.recipes_fetched, 3)
+        self.assertEqual(stats1.recipes_written, 3)
+        self.assertEqual(stats1.images_downloaded, 1)
+        self.assertEqual(stats1.mealplans_synced, 2)
+        self.assertEqual(stats1.shopping_lists_synced, 1)
+        self.assertEqual(stats1.cookbooks_synced, 1)
+        # Confirmed ctx.write_note hook was respected
+        self.assertGreater(len(ctx.write_note_calls), 5)
+
+        # 1. Verify Recipe Note Intelligence (smart tags, checkboxes, image, related wikilinks)
+        curry_path = self.notes_dir / "Mealie/Recepten/Kip Kerrie met Rijst.md"
+        self.assertTrue(curry_path.exists())
+        curry_md = curry_path.read_text(encoding="utf-8")
+        self.assertIn("mealie/snel", curry_md)
+        self.assertIn("mealie/favoriet", curry_md)
+        self.assertIn("mealie/hoog-eiwit", curry_md)
+        self.assertIn("mealie/licht", curry_md)
+        self.assertIn("![Kip Kerrie met Rijst](images/kip-kerrie.webp)", curry_md)
+        self.assertTrue((self.notes_dir / "Mealie/Recepten/images/kip-kerrie.webp").exists())
+        self.assertIn("- [ ] 500 g kipfilet, in blokjes", curry_md)
+        self.assertIn("### Basis", curry_md)
+        self.assertIn("### Saus", curry_md)
+        # Culinary similarity should link Kip Kerrie <-> Thaise Kip Kokossoep (and NOT Appeltaart, despite shared salt!)
+        self.assertIn("[[Thaise Kip Kokossoep]]", curry_md)
+        self.assertNotIn("[[Oma's Appeltaart]]", curry_md)
+
+        # Appeltaart has prep 35m + cook 60m = 95m -> smart tag 'uitgebreid'
+        pie_md = (self.notes_dir / "Mealie/Recepten/Oma's Appeltaart.md").read_text(encoding="utf-8")
+        self.assertIn("mealie/uitgebreid", pie_md)
+        self.assertIn("total_time_minutes: 95", pie_md)
+
+        # 2. Verify Dashboard with Mermaid chart, today's menu, quick, favorites, inspiration
+        dash_md = (self.notes_dir / "Mealie/00 - Mealie Dashboard.md").read_text(encoding="utf-8")
+        self.assertIn("```mermaid", dash_md)
+        self.assertIn("[[Kip Kerrie met Rijst]]", dash_md)
+        self.assertIn("nog niet gemaakt", dash_md)
+
+        # 3. Verify Mealplan notes
+        today_week_md = (self.notes_dir / "Mealie/Weekmenu/Vandaag & Deze Week.md").read_text(encoding="utf-8")
+        self.assertIn("[[Kip Kerrie met Rijst]]", today_week_md)
+        self.assertIn("Extra rijst koken", today_week_md)
+        self.assertIn("[[Thaise Kip Kokossoep]]", today_week_md)
+
+        # 4. Verify Shopping list grouped by label + recipe backlinks + checked split
+        shop_md = (self.notes_dir / "Mealie/Boodschappen/Weekboodschappen.md").read_text(encoding="utf-8")
+        self.assertIn("### Vlees & Vis", shop_md)
+        self.assertIn("### Wereldkeuken", shop_md)
+        self.assertIn("[[Kip Kerrie met Rijst]]", shop_md)
+        self.assertIn("- [x] 2 teentjes knoflook", shop_md)
+
+        # 5. Verify Indexes (Categories, Ingredients, Cookbooks)
+        ing_md = (self.notes_dir / "Mealie/Overzichten/Ingrediënten Index.md").read_text(encoding="utf-8")
+        self.assertIn("**Kipfilet** (2):", ing_md)
+        self.assertNotIn("**Zout**", ing_md)
+
+        cb_md = (self.notes_dir / "Mealie/Overzichten/Kookboeken.md").read_text(encoding="utf-8")
+        self.assertIn("## Snelle Aziatische Avonden (2)", cb_md)
+        self.assertIn("[[Kip Kerrie met Rijst]]", cb_md)
+        self.assertIn("[[Thaise Kip Kokossoep]]", cb_md)
+
+        # 6. Incremental second sync should fetch ZERO recipe details!
+        self.state.detail_fetches.clear()
+        stats2 = engine.sync(today=self.today)
+        self.assertEqual(stats2.recipes_fetched, 0)
+        self.assertEqual(stats2.recipes_written, 0)
+        self.assertEqual(self.state.detail_fetches, [])
+
+    def test_user_notes_preserved_across_update_and_rename_and_archive(self):
+        engine, _ = self._make_engine()
+        engine.sync(today=self.today)
+
+        # User adds personal notes to Kip Kerrie
+        curry_path = self.notes_dir / "Mealie/Recepten/Kip Kerrie met Rijst.md"
+        original = curry_path.read_text(encoding="utf-8")
+        edited = original.replace(
+            ms.USER_NOTES_END,
+            "Mijn geheime tip: voeg een halve mango toe!\n" + ms.USER_NOTES_END,
+        )
+        curry_path.write_text(edited, encoding="utf-8")
+
+        # Rename & update Kip Kerrie in Mealie, AND delete Appeltaart in Mealie
+        self.state.recipes["kip-kerrie"]["name"] = "Beste Kip Kerrie Ooit"
+        self.state.recipes["kip-kerrie"]["dateUpdated"] = "2026-12-20T12:00:00Z"
+        del self.state.recipes["appeltaart"]
+
+        stats = engine.sync(today=self.today)
+        self.assertEqual(stats.recipes_archived, 1)
+
+        # Old filename removed, new filename exists WITH preserved personal notes!
+        self.assertFalse(curry_path.exists())
+        renamed_path = self.notes_dir / "Mealie/Recepten/Beste Kip Kerrie Ooit.md"
+        self.assertTrue(renamed_path.exists())
+        renamed_md = renamed_path.read_text(encoding="utf-8")
+        self.assertIn("Mijn geheime tip: voeg een halve mango toe!", renamed_md)
+
+        # Deleted recipe safely archived instead of deleted!
+        self.assertFalse((self.notes_dir / "Mealie/Recepten/Oma's Appeltaart.md").exists())
+        archived_path = self.notes_dir / "Mealie/Archief/Oma's Appeltaart.md"
+        self.assertTrue(archived_path.exists())
+        self.assertIn("automatisch gearchiveerd", archived_path.read_text(encoding="utf-8"))
+
+    def test_plugin_lifecycle_and_scheduler(self):
+        plugin = ms.Plugin()
+        ctx = FakeContext(
+            self.notes_dir,
+            config={
+                "plugins": {
+                    "mealie_sync": {
+                        "url": self.base_url,
+                        "api_token": self.state.token,
+                        "sync_on_startup": True,
+                        "startup_delay_seconds": 0,
+                        "sync_interval_minutes": 60,
+                    }
+                }
+            },
+        )
+        plugin.setup(ctx)
+        # Wait up to 3 seconds for initial background startup sync to complete
+        deadline = time.monotonic() + 3.0
+        while plugin._last_stats is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+        plugin.shutdown()
+
+        self.assertIsNotNone(plugin._last_stats)
+        self.assertEqual(plugin._last_stats["recipes_total"], 3)
+        self.assertTrue((self.notes_dir / "Mealie/00 - Mealie Dashboard.md").exists())
+
+    def test_env_overrides_config_yaml(self):
+        old_env = os.environ.get("MEALIE_TARGET_FOLDER")
+        try:
+            os.environ["MEALIE_TARGET_FOLDER"] = "Keuken"
+            cfg = ms.MealieSyncConfig.load({"plugins": {"mealie_sync": {"target_folder": "Mealie"}}})
+            self.assertEqual(cfg.target_folder, "Keuken")
+        finally:
+            if old_env is None:
+                os.environ.pop("MEALIE_TARGET_FOLDER", None)
+            else:
+                os.environ["MEALIE_TARGET_FOLDER"] = old_env
+
+    def test_duplicate_recipe_titles_and_english_mode(self):
+        self.state.recipes["kip-kerrie-2"] = {
+            **self.state.recipes["kip-kerrie"],
+            "id": "rec-4",
+            "slug": "kip-kerrie-2",
+            "name": "Kip Kerrie met Rijst",
+            "image": None,
+        }
+        engine, _ = self._make_engine(language="en")
+        stats = engine.sync(today=self.today)
+        self.assertEqual(stats.errors, [])
+        self.assertEqual(stats.recipes_total, 4)
+        self.assertTrue((self.notes_dir / "Mealie/Recipes/Kip Kerrie met Rijst.md").exists())
+        self.assertTrue((self.notes_dir / "Mealie/Recipes/Kip Kerrie met Rijst (kip-kerrie-2).md").exists())
+        dash_md = (self.notes_dir / "Mealie/00 - Mealie Dashboard.md").read_text(encoding="utf-8")
+        self.assertIn("# Mealie Knowledge Dashboard", dash_md)
+
+    def test_fail_quietly_on_invalid_token(self):
+        plugin = ms.Plugin()
+        ctx = FakeContext(
+            self.notes_dir,
+            config={
+                "plugins": {
+                    "mealie_sync": {
+                        "url": self.base_url,
+                        "api_token": "wrong-token",
+                        "sync_on_startup": False,
+                        "sync_interval_minutes": 0,
+                    }
+                }
+            },
+        )
+        plugin.setup(ctx)
+        result = plugin.run_sync()
+        self.assertEqual(result["status"], "partial")
+        self.assertIn("401", plugin._last_error or "")
+
+
+if __name__ == "__main__":
+    unittest.main()
