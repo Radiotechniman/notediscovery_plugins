@@ -1,13 +1,13 @@
 # NoteDiscovery Plugins
 
-Verzameling community-plugins voor **[NoteDiscovery](https://github.com/gamosoft/NoteDiscovery)**.
+A collection of community plugins for **[NoteDiscovery](https://github.com/gamosoft/NoteDiscovery)**.
 
-## Beschikbare plugins
+## Available Plugins
 
-| Plugin | Omschrijving | Documentatie |
+| Plugin | Description | Documentation |
 | :--- | :--- | :--- |
-| **mealie_sync** | Synchroniseert periodiek recepten, weekmenu's, boodschappenlijsten en kookboeken uit Mealie naar een slim gekoppelde NoteDiscovery-kennisbank (incl. Graph View-relaties, slimme tags, dashboard en behoud van eigen notities). | [mealie_sync/README.md](mealie_sync/README.md) |
+| **mealie_sync** | Periodically syncs recipes, meal plans, shopping lists, and cookbooks from Mealie into an intelligently linked NoteDiscovery knowledge base (including Graph View relationships, smart tags, dashboard, and personal note preservation). | [mealie_sync/README.md](mealie_sync/README.md) |
 
-## Installeren
+## Installation
 
-Kopieer het `.py`-bestand van de gewenste plugin naar de `plugins/`-map van je NoteDiscovery-installatie, configureer de benodigde instellingen volgens de bijbehorende `README.md` en herstart NoteDiscovery.
+Copy the `.py` file of the desired plugin into your NoteDiscovery `plugins/` directory, configure the required settings according to its `README.md`, and restart NoteDiscovery.

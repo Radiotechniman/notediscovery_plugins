@@ -2,66 +2,67 @@
 Mealie Intelligent Sync Plugin for NoteDiscovery
 ================================================
 
-Haalt periodiek recepten, weekmenu's (mealplans), boodschappenlijsten en
-kookboeken op uit een zelf-gehoste Mealie-instantie en verwerkt ze tot een
-intelligent gekoppelde kennisbank in NoteDiscovery.
+Periodically fetches recipes, meal plans, shopping lists, and cookbooks from
+a self-hosted Mealie instance and organizes them into an intelligently linked
+Markdown knowledge base in NoteDiscovery.
 
-Belangrijkste functies
-----------------------
-- **Slimme Receptnotities**: YAML frontmatter met verrijkte tags (`snel`,
-  `favoriet`, `hoog-eiwit`, `licht`, `nieuw`), ingrediënten als afvinkbare
-  checkboxes gegroepeerd per sectie, bereidingsstappen, voedingswaarden en
-  optionele lokale receptfoto's.
-- **Automatische Kenniskoppeling (Graph View)**: Berekent recept-overeenkomsten
-  op basis van gedeelde hoofdingrediënten, categorieën en tags en voegt
-  `[[wikilinks]]` toe naar gerelateerde recepten.
-- **Behoud van eigen notities**: Alles onder `<!-- mealie:user-notes:start -->`
-  in een receptnotitie blijft 100% behouden bij iedere periodieke synchronisatie.
-- **Dynamisch Dashboard & Overzichten**: Genereert `00 - Mealie Dashboard.md`
-  (incl. Mermaid-grafiek, menu van vandaag, snelle recepten, favorieten en
-  "lang niet gemaakt"-inspiratie), plus indexen voor Categorieën,
-  Ingrediënten ("wat heb ik in huis?") en Kookboeken.
-- **Weekmenu's & Boodschappenlijsten**: Synchroniseert actuele mealplans
-  (`Vandaag & Deze Week.md` + weekoverzichten) met `[[wikilinks]]` en
-  boodschappenlijsten gegroepeerd op supermarkt-categorie.
-- **Incrementele Sync & Veilig Archiveren**: Haalt alleen gewijzigde recepten
-  opnieuw op, migreert hernoemde recepten met behoud van notities, en verplaatst
-  verwijderde recepten optioneel naar `Archief/`.
-- **API Endpoints**: Onder `/api/plugins/mealie_sync/`:
-  - `GET  /status` — synchronisatiestatus, statistieken en instellingen
-  - `POST /sync`   — handmatige sync starten (`?force=true` voor volledige rebuild)
-  - `GET  /health` — verbindingstest met Mealie
+Key Features
+------------
+- **Smart Recipe Notes**: YAML frontmatter with derived tags (`quick`,
+  `favorite`, `high-protein`, `light`, `untried`), interactive ingredient
+  checkboxes grouped by section, step-by-step instructions, nutrition table,
+  and optional locally cached cover images.
+- **Automatic Knowledge Graph Linking (Graph View)**: Computes recipe
+  similarity based on shared core ingredients, categories, and tags, adding
+  `[[wikilinks]]` to related recipes.
+- **Personal Note Preservation**: Anything written inside
+  `<!-- mealie:user-notes:start -->` in a recipe note is preserved across every
+  periodic sync (even across recipe renames).
+- **Dynamic Dashboard & Indexes**: Generates `00 - Mealie Dashboard.md`
+  (including a Mermaid category chart, today's menu, quick meals, favorites,
+  and "not made recently" inspiration), plus Categories, Reverse Ingredients
+  ("what can I cook with what I have?"), and Cookbooks indexes.
+- **Meal Plans & Shopping Lists**: Syncs upcoming meal plans
+  (`Today & This Week.md` + weekly notes) with `[[wikilinks]]`, and shopping
+  lists grouped by supermarket label with recipe backlinks.
+- **Incremental Sync & Safe Archiving**: Only re-fetches modified recipes,
+  migrates renamed recipes while preserving user notes, and optionally moves
+  deleted recipes to `Archive/`.
+- **API Endpoints**: Mounted under `/api/plugins/mealie_sync/`:
+  - `GET  /status` — sync status, stats, and configuration summary
+  - `POST /sync`   — trigger a manual sync (`?force=true` for full rebuild)
+  - `GET  /health` — Mealie connectivity check
 
-Installatie
------------
-1. Kopieer dit bestand (`mealie_sync.py`) naar de `plugins/` map van NoteDiscovery
-   (bijv. `./plugins/mealie_sync.py` of `/app/plugins/mealie_sync.py` in Docker).
-2. Configureer ten minste `MEALIE_URL` en `MEALIE_API_TOKEN` via omgevingsvariabelen
-   of in `config.yaml` onder `plugins.mealie_sync`.
-3. Herstart NoteDiscovery. Geen extra Python-dependencies nodig!
+Installation
+------------
+1. Copy this file (`mealie_sync.py`) into NoteDiscovery's `plugins/` directory
+   (e.g. `./plugins/mealie_sync.py` or `/app/plugins/mealie_sync.py` in Docker).
+2. Configure at least `MEALIE_URL` and `MEALIE_API_TOKEN` via environment
+   variables or `config.yaml` under `plugins.mealie_sync`.
+3. Restart NoteDiscovery. Zero extra Python dependencies required!
 
-Configuratie (Omgevingsvariabelen of `config.yaml` onder `plugins.mealie_sync`)
--------------------------------------------------------------------------------
-- `MEALIE_URL`                  (verplicht) Basis-URL van Mealie, bijv. `http://mealie:9000`
-- `MEALIE_API_TOKEN`            (verplicht) Mealie API-token (Profiel -> API Tokens)
-- `MEALIE_SYNC_INTERVAL_MINUTES`(standaard: `30`) Interval in minuten (`0` = alleen handmatig)
-- `MEALIE_SYNC_ON_STARTUP`      (standaard: `true`) Direct syncen na opstarten
-- `MEALIE_STARTUP_DELAY_SECONDS`(standaard: `5`) Vertraging bij opstarten in seconden
-- `MEALIE_TARGET_FOLDER`        (standaard: `Mealie`) Doelmap in je NoteDiscovery vault
-- `MEALIE_SYNC_RECIPES`         (standaard: `true`) Recepten synchroniseren
-- `MEALIE_SYNC_MEALPLANS`       (standaard: `true`) Weekmenu's synchroniseren
-- `MEALIE_SYNC_SHOPPING_LISTS`  (standaard: `true`) Boodschappenlijsten synchroniseren
-- `MEALIE_SYNC_COOKBOOKS`       (standaard: `true`) Kookboeken synchroniseren
-- `MEALIE_DOWNLOAD_IMAGES`      (standaard: `true`) Receptfoto's lokaal opslaan
-- `MEALIE_MEALPLAN_DAYS_PAST`   (standaard: `7`) Dagen terug voor weekmenu
-- `MEALIE_MEALPLAN_DAYS_AHEAD`  (standaard: `14`) Dagen vooruit voor weekmenu
-- `MEALIE_ARCHIVE_DELETED`      (standaard: `true`) Verwijderde recepten archiveren i.p.v. wissen
-- `MEALIE_TAG_PREFIX`           (standaard: `mealie`) Prefix voor frontmatter-tags
-- `MEALIE_QUICK_RECIPE_MINUTES` (standaard: `30`) Grens in minuten voor tag `snel`
-- `MEALIE_RELATED_RECIPES_COUNT`(standaard: `4`) Aantal gerelateerde recepten per recept
-- `MEALIE_LANGUAGE`             (standaard: `nl`) Taal voor gegenereerde kopjes (`nl` of `en`)
-- `MEALIE_VERIFY_SSL`           (standaard: `true`) SSL-certificaat verifiëren (`false` voor self-signed)
-- `MEALIE_REQUEST_TIMEOUT`      (standaard: `15`) HTTP-timeout in seconden
+Configuration (Environment variables or `config.yaml` under `plugins.mealie_sync`)
+----------------------------------------------------------------------------------
+- `MEALIE_URL`                  (required) Mealie base URL, e.g. `http://mealie:9000`
+- `MEALIE_API_TOKEN`            (required) Mealie API token (User Profile -> API Tokens)
+- `MEALIE_SYNC_INTERVAL_MINUTES`(default: `30`) Sync interval in minutes (`0` = manual only)
+- `MEALIE_SYNC_ON_STARTUP`      (default: `true`) Run an initial sync after startup
+- `MEALIE_STARTUP_DELAY_SECONDS`(default: `5`) Delay on startup in seconds
+- `MEALIE_TARGET_FOLDER`        (default: `Mealie`) Target folder in your NoteDiscovery vault
+- `MEALIE_SYNC_RECIPES`         (default: `true`) Sync recipes
+- `MEALIE_SYNC_MEALPLANS`       (default: `true`) Sync meal plans
+- `MEALIE_SYNC_SHOPPING_LISTS`  (default: `true`) Sync shopping lists
+- `MEALIE_SYNC_COOKBOOKS`       (default: `true`) Sync cookbooks
+- `MEALIE_DOWNLOAD_IMAGES`      (default: `true`) Cache recipe cover images locally
+- `MEALIE_MEALPLAN_DAYS_PAST`   (default: `7`) Past days to include in meal plans
+- `MEALIE_MEALPLAN_DAYS_AHEAD`  (default: `14`) Upcoming days to include in meal plans
+- `MEALIE_ARCHIVE_DELETED`      (default: `true`) Archive deleted recipes instead of deleting
+- `MEALIE_TAG_PREFIX`           (default: `mealie`) Prefix for frontmatter tags
+- `MEALIE_QUICK_RECIPE_MINUTES` (default: `30`) Threshold in minutes for the `quick` tag
+- `MEALIE_RELATED_RECIPES_COUNT`(default: `4`) Number of related recipes linked per note
+- `MEALIE_LANGUAGE`             (default: `en`) Language for generated headings (`en` or `nl`)
+- `MEALIE_VERIFY_SSL`           (default: `true`) Verify SSL certificates (`false` for self-signed)
+- `MEALIE_REQUEST_TIMEOUT`      (default: `15`) HTTP request timeout in seconds
 """
 
 from __future__ import annotations
@@ -97,19 +98,19 @@ USER_NOTES_START = "<!-- mealie:user-notes:start -->"
 USER_NOTES_END = "<!-- mealie:user-notes:end -->"
 STATE_FILENAME = ".mealie_sync_state.json"
 
-# Veelvoorkomende basis-ingrediënten die we negeren bij het berekenen van
-# overeenkomsten tussen recepten, zodat zout/peper/water niet alles koppelen.
+# Common pantry staples ignored when computing recipe similarity so salt,
+# pepper, oil, and water do not artificially link unrelated recipes.
 PANTRY_STOPWORDS: Set[str] = {
-    # Nederlands
-    "water", "zout", "zeezout", "peper", "zwarte peper", "witte peper",
-    "olie", "olijfolie", "zonnebloemolie", "plantaardige olie", "boter",
-    "roomboter", "suiker", "bloem", "tarwebloem", "melk", "ei", "eieren",
-    "azijn", "snufje", "snuf", "scheutje", "naar smaak",
-    # Engels
+    # English
     "salt", "sea salt", "kosher salt", "pepper", "black pepper", "white pepper",
     "oil", "olive oil", "extra virgin olive oil", "vegetable oil", "canola oil",
     "butter", "unsalted butter", "sugar", "flour", "all-purpose flour",
     "milk", "egg", "eggs", "vinegar", "to taste", "pinch", "cooking spray",
+    # Dutch
+    "water", "zout", "zeezout", "peper", "zwarte peper", "witte peper",
+    "olie", "olijfolie", "zonnebloemolie", "plantaardige olie", "boter",
+    "roomboter", "suiker", "bloem", "tarwebloem", "melk", "ei", "eieren",
+    "azijn", "snufje", "snuf", "scheutje", "naar smaak",
 }
 
 TEXTS: Dict[str, Dict[str, Any]] = {
@@ -219,6 +220,9 @@ TEXTS: Dict[str, Dict[str, Any]] = {
             "no_cookbooks": "Geen kookboeken gevonden in Mealie.",
             "empty_cookbook": "Geen gekoppelde recepten gevonden.",
             "archived_notice": "Dit recept is niet meer aanwezig in Mealie en is automatisch gearchiveerd om je notities te bewaren.",
+            "planned_meal": "Geplande maaltijd",
+            "shopping_list_default": "Boodschappenlijst",
+            "cookbook_default": "Kookboek",
         },
     },
     "en": {
@@ -327,6 +331,9 @@ TEXTS: Dict[str, Dict[str, Any]] = {
             "no_cookbooks": "No cookbooks found in Mealie.",
             "empty_cookbook": "No matching recipes found.",
             "archived_notice": "This recipe was removed from Mealie and automatically archived to preserve your notes.",
+            "planned_meal": "Planned meal",
+            "shopping_list_default": "Shopping List",
+            "cookbook_default": "Cookbook",
         },
     },
 }
@@ -413,7 +420,7 @@ class MealieSyncConfig:
     tag_prefix: str = "mealie"
     quick_recipe_minutes: int = 30
     related_recipes_count: int = 4
-    language: str = "nl"
+    language: str = "en"
     verify_ssl: bool = True
     request_timeout: int = 15
 
@@ -431,9 +438,9 @@ class MealieSyncConfig:
 
         url = str(pick("MEALIE_URL", "url", "")).strip().rstrip("/")
         token = str(pick("MEALIE_API_TOKEN", "api_token", "")).strip()
-        lang = str(pick("MEALIE_LANGUAGE", "language", "nl")).strip().lower()
+        lang = str(pick("MEALIE_LANGUAGE", "language", "en")).strip().lower()
         if lang not in TEXTS:
-            lang = "nl"
+            lang = "en"
 
         target_folder = str(pick("MEALIE_TARGET_FOLDER", "target_folder", "Mealie")).strip().strip("/\\")
         if not target_folder:
@@ -860,11 +867,11 @@ class MealieClient:
                 body = exc.read().decode("utf-8", errors="replace")[:200]
             except Exception:
                 pass
-            raise MealieAPIError(f"HTTP {exc.code} op {path}: {body or exc.reason}") from exc
+            raise MealieAPIError(f"HTTP {exc.code} on {path}: {body or exc.reason}") from exc
         except urllib.error.URLError as exc:
-            raise MealieAPIError(f"Verbindingsfout met Mealie ({path}): {exc.reason}") from exc
+            raise MealieAPIError(f"Connection error talking to Mealie ({path}): {exc.reason}") from exc
         except TimeoutError as exc:
-            raise MealieAPIError(f"Timeout bij ophalen van {path}") from exc
+            raise MealieAPIError(f"Timeout while fetching {path}") from exc
 
     def get_json(self, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
         raw = self._request_bytes(path, params=params, accept="application/json")
@@ -873,7 +880,7 @@ class MealieClient:
         try:
             return json.loads(raw.decode("utf-8"))
         except json.JSONDecodeError as exc:
-            raise MealieAPIError(f"Ongeldige JSON van {path}: {exc}") from exc
+            raise MealieAPIError(f"Invalid JSON from {path}: {exc}") from exc
 
     def _paginate(self, path: str, extra_params: Optional[Dict[str, Any]] = None, per_page: int = 100) -> List[Dict[str, Any]]:
         items: List[Dict[str, Any]] = []
@@ -908,7 +915,7 @@ class MealieClient:
         encoded = urllib.parse.quote(slug, safe="")
         data = self.get_json(f"/api/recipes/{encoded}")
         if not isinstance(data, dict):
-            raise MealieAPIError(f"Onverwacht antwoord voor recept '{slug}'")
+            raise MealieAPIError(f"Unexpected response for recipe '{slug}'")
         return data
 
     def list_mealplans(self, start_date: date, end_date: date) -> List[Dict[str, Any]]:
@@ -968,7 +975,7 @@ class VaultAdapter:
         try:
             full.relative_to(self.notes_dir)
         except ValueError as exc:
-            raise ValueError(f"Pad valt buiten notes_dir: {rel_path}") from exc
+            raise ValueError(f"Path escapes notes_dir: {rel_path}") from exc
         return full
 
     def read_text(self, rel_path: str) -> Optional[str]:
@@ -985,7 +992,7 @@ class VaultAdapter:
         try:
             return full.read_text(encoding="utf-8")
         except OSError as exc:
-            self.logger.warning("Kon notitie %s niet lezen: %s", rel_path, exc)
+            self.logger.warning("Could not read note %s: %s", rel_path, exc)
             return None
 
     def write_text(self, rel_path: str, content: str) -> bool:
@@ -1002,7 +1009,7 @@ class VaultAdapter:
                 self.ctx.write_note(rel_path, content)
                 return True
             except Exception as exc:
-                self.logger.debug("ctx.write_note fallback voor %s: %s", rel_path, exc)
+                self.logger.debug("ctx.write_note fallback for %s: %s", rel_path, exc)
 
         tmp = full.with_suffix(full.suffix + ".tmp")
         tmp.write_text(content, encoding="utf-8")
@@ -1034,7 +1041,7 @@ class VaultAdapter:
             full.unlink()
             return True
         except OSError as exc:
-            self.logger.warning("Kon bestand %s niet verwijderen: %s", rel_path, exc)
+            self.logger.warning("Could not delete file %s: %s", rel_path, exc)
             return False
 
 
@@ -1127,7 +1134,7 @@ class MealieSyncEngine:
                 data.setdefault("shopping_files", {})
                 return data
         except json.JSONDecodeError:
-            self.log.warning("Sync-state bestand beschadigd; wordt opnieuw opgebouwd.")
+            self.log.warning("Sync state file is corrupted; rebuilding from scratch.")
         return {"version": 1, "recipes": {}, "shopping_files": {}}
 
     def _save_state(self, state: Dict[str, Any]) -> None:
@@ -1486,7 +1493,7 @@ class MealieSyncEngine:
                     title_part += f" *(⏱ {format_minutes(mins, self.cfg.language)})*"
             else:
                 fallback_name = str(
-                    rec_obj.get("name") or entry.get("title") or entry.get("text") or "Geplande maaltijd"
+                    rec_obj.get("name") or entry.get("title") or entry.get("text") or self.labels["planned_meal"]
                 ).strip()
                 title_part = fallback_name
 
@@ -1608,8 +1615,8 @@ class MealieSyncEngine:
             if not list_id:
                 continue
             detail = self.client.get_shopping_list(list_id) or lst
-            name = str(detail.get("name") or lst.get("name") or "Boodschappenlijst").strip()
-            stem = sanitize_filename(name, fallback="Boodschappenlijst")
+            name = str(detail.get("name") or lst.get("name") or self.labels["shopping_list_default"]).strip()
+            stem = sanitize_filename(name, fallback=self.labels["shopping_list_default"])
             if stem.lower() in used_stems:
                 stem = f"{stem} ({list_id[:8]})"
             used_stems.add(stem.lower())
@@ -1780,7 +1787,7 @@ class MealieSyncEngine:
                 cb_lines.append("")
             else:
                 for cb in sorted(cookbooks, key=lambda c: str(c.get("name") or "").lower()):
-                    cb_name = str(cb.get("name") or "Kookboek").strip()
+                    cb_name = str(cb.get("name") or self.labels["cookbook_default"]).strip()
                     cb_desc = str(cb.get("description") or "").strip()
                     cb_cats = {c.lower() for c in self._extract_named_list(cb.get("categories"))}
                     cb_tags = {t.lower() for t in self._extract_named_list(cb.get("tags"))}
@@ -2002,7 +2009,7 @@ class MealieSyncEngine:
                         detail = self.client.get_recipe(slug)
                         stats.recipes_fetched += 1
                     except MealieAPIError as exc:
-                        msg = f"Recept '{slug}' ophalen mislukt: {exc}"
+                        msg = f"Failed to fetch recipe '{slug}': {exc}"
                         self.log.warning(msg)
                         stats.errors.append(msg)
                         if prev is not None:
@@ -2076,7 +2083,7 @@ class MealieSyncEngine:
                             detail = self.client.get_recipe(summary["slug"])
                             stats.recipes_fetched += 1
                         except MealieAPIError as exc:
-                            self.log.warning("Kon recept '%s' niet verversen voor relaties: %s", summary["slug"], exc)
+                            self.log.warning("Could not refresh recipe '%s' for relation updates: %s", summary["slug"], exc)
                             continue
 
                     # Preserve user notes even across recipe renames!
@@ -2096,7 +2103,7 @@ class MealieSyncEngine:
 
                 state["recipes"] = new_summaries
             except MealieAPIError as exc:
-                msg = f"Recepten-sync mislukt: {exc}"
+                msg = f"Recipe sync failed: {exc}"
                 self.log.error(msg)
                 stats.errors.append(msg)
                 new_summaries = prev_recipes
@@ -2111,7 +2118,7 @@ class MealieSyncEngine:
                 stats.mealplans_synced = len(mealplan_entries)
                 stats.indexes_written += mp_written
             except MealieAPIError as exc:
-                msg = f"Weekmenu-sync mislukt: {exc}"
+                msg = f"Mealplan sync failed: {exc}"
                 self.log.warning(msg)
                 stats.errors.append(msg)
 
@@ -2123,7 +2130,7 @@ class MealieSyncEngine:
                 stats.shopping_lists_synced = len(state.get("shopping_files") or {})
                 stats.indexes_written += sl_written
             except MealieAPIError as exc:
-                msg = f"Boodschappen-sync mislukt: {exc}"
+                msg = f"Shopping list sync failed: {exc}"
                 self.log.warning(msg)
                 stats.errors.append(msg)
 
@@ -2134,7 +2141,7 @@ class MealieSyncEngine:
                 cookbooks = self.client.list_cookbooks()
                 stats.cookbooks_synced = len(cookbooks)
             except MealieAPIError as exc:
-                msg = f"Kookboeken ophalen mislukt: {exc}"
+                msg = f"Cookbook fetch failed: {exc}"
                 self.log.warning(msg)
                 stats.errors.append(msg)
 
@@ -2143,7 +2150,7 @@ class MealieSyncEngine:
             if self._write_dashboard(new_summaries, mealplan_entries, open_shopping_count, now_today):
                 stats.indexes_written += 1
         except Exception as exc:
-            msg = f"Overzichten genereren mislukt: {exc}"
+            msg = f"Index/dashboard generation failed: {exc}"
             self.log.error(msg, exc_info=True)
             stats.errors.append(msg)
 
@@ -2164,8 +2171,8 @@ class Plugin:
         self.name = "Mealie Sync"
         self.version = "1.0.0"
         self.description = (
-            "Synchroniseert periodiek recepten, weekmenu's, boodschappenlijsten "
-            "en kookboeken uit Mealie naar een slim gekoppelde NoteDiscovery-kennisbank."
+            "Periodically syncs recipes, meal plans, shopping lists, and cookbooks "
+            "from Mealie into an intelligently linked NoteDiscovery knowledge base."
         )
         self.enabled = True
 
@@ -2193,13 +2200,13 @@ class Plugin:
 
         if not self.cfg.is_configured:
             self.log.warning(
-                "Mealie Sync plugin geladen, maar MEALIE_URL en/of MEALIE_API_TOKEN "
-                "ontbreken. Stel deze in via omgevingsvariabelen of config.yaml."
+                "Mealie Sync plugin loaded, but MEALIE_URL and/or MEALIE_API_TOKEN "
+                "are missing. Configure them via environment variables or config.yaml."
             )
             return
 
         self.log.info(
-            "Mealie Sync klaar: url=%s, map=%s, interval=%d min",
+            "Mealie Sync ready: url=%s, folder=%s, interval=%d min",
             self.cfg.url,
             self.cfg.target_folder,
             self.cfg.sync_interval_minutes,
@@ -2250,7 +2257,7 @@ class Plugin:
 
     def _build_engine(self) -> MealieSyncEngine:
         if self.notes_dir is None:
-            raise RuntimeError("Plugin is nog niet geïnitialiseerd via setup(ctx).")
+            raise RuntimeError("Plugin has not been initialized via setup(ctx).")
         client = MealieClient(self.cfg, self.log)
         vault = VaultAdapter(self.ctx, self.notes_dir, self.log)
         return MealieSyncEngine(self.cfg, client, vault, self.log)
@@ -2258,7 +2265,7 @@ class Plugin:
     def run_sync(self, force: bool = False) -> Dict[str, Any]:
         """Execute a single sync cycle safely (thread-safe, fail-quietly)."""
         if not self.cfg.is_configured:
-            err = "MEALIE_URL en/of MEALIE_API_TOKEN niet geconfigureerd."
+            err = "MEALIE_URL and/or MEALIE_API_TOKEN are not configured."
             self._last_error = err
             return {"status": "unconfigured", "error": err}
 
@@ -2272,8 +2279,8 @@ class Plugin:
             self._last_stats = stats.to_dict()
             self._last_error = "; ".join(stats.errors) if stats.errors else None
             self.log.info(
-                "Mealie sync voltooid in %.2fs: %d recepten (%d geschreven), "
-                "%d mealplans, %d boodschappenlijsten, %d overzichten.",
+                "Mealie sync completed in %.2fs: %d recipes (%d written), "
+                "%d mealplans, %d shopping lists, %d indexes.",
                 stats.duration_seconds,
                 stats.recipes_total,
                 stats.recipes_written,
@@ -2284,7 +2291,7 @@ class Plugin:
             return {"status": "ok" if not stats.errors else "partial", "stats": self._last_stats}
         except Exception as exc:
             self._last_error = str(exc)
-            self.log.error("Onverwachte fout tijdens Mealie sync: %s", exc, exc_info=True)
+            self.log.error("Unexpected error during Mealie sync: %s", exc, exc_info=True)
             return {"status": "error", "error": str(exc)}
         finally:
             self._is_syncing = False
@@ -2314,20 +2321,20 @@ class Plugin:
         @router.post("/sync")
         def trigger_sync(force: bool = False):
             if not self.enabled:
-                raise HTTPException(status_code=403, detail="Mealie Sync plugin is uitgeschakeld.")
+                raise HTTPException(status_code=403, detail="Mealie Sync plugin is disabled.")
             if not self.cfg.is_configured:
                 raise HTTPException(
                     status_code=400,
-                    detail="Mealie Sync is niet geconfigureerd (stel MEALIE_URL en MEALIE_API_TOKEN in).",
+                    detail="Mealie Sync is not configured (set MEALIE_URL and MEALIE_API_TOKEN).",
                 )
             return self.run_sync(force=force)
 
         @router.get("/health")
         def health():
             if not self.enabled:
-                raise HTTPException(status_code=403, detail="Mealie Sync plugin is uitgeschakeld.")
+                raise HTTPException(status_code=403, detail="Mealie Sync plugin is disabled.")
             if not self.cfg.is_configured:
-                return {"connected": False, "detail": "Niet geconfigureerd"}
+                return {"connected": False, "detail": "Not configured"}
             try:
                 client = MealieClient(self.cfg, self.log)
                 about = client.check_health()
