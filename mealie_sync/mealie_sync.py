@@ -65,8 +65,6 @@ Configuration (Environment variables or `config.yaml` under `plugins.mealie_sync
 - `MEALIE_REQUEST_TIMEOUT`      (default: `15`) HTTP request timeout in seconds
 """
 
-from __future__ import annotations
-
 import atexit
 import hashlib
 import json
@@ -81,7 +79,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import defaultdict
-from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
@@ -401,28 +398,50 @@ def _extract_plugin_config(raw_config: Any) -> Dict[str, Any]:
     return {}
 
 
-@dataclass
 class MealieSyncConfig:
-    url: str = ""
-    api_token: str = ""
-    sync_interval_minutes: int = 30
-    sync_on_startup: bool = True
-    startup_delay_seconds: int = 5
-    target_folder: str = "Mealie"
-    sync_recipes: bool = True
-    sync_mealplans: bool = True
-    sync_shopping_lists: bool = True
-    sync_cookbooks: bool = True
-    download_images: bool = True
-    mealplan_days_past: int = 7
-    mealplan_days_ahead: int = 14
-    archive_deleted: bool = True
-    tag_prefix: str = "mealie"
-    quick_recipe_minutes: int = 30
-    related_recipes_count: int = 4
-    language: str = "en"
-    verify_ssl: bool = True
-    request_timeout: int = 15
+    def __init__(
+        self,
+        url: str = "",
+        api_token: str = "",
+        sync_interval_minutes: int = 30,
+        sync_on_startup: bool = True,
+        startup_delay_seconds: int = 5,
+        target_folder: str = "Mealie",
+        sync_recipes: bool = True,
+        sync_mealplans: bool = True,
+        sync_shopping_lists: bool = True,
+        sync_cookbooks: bool = True,
+        download_images: bool = True,
+        mealplan_days_past: int = 7,
+        mealplan_days_ahead: int = 14,
+        archive_deleted: bool = True,
+        tag_prefix: str = "mealie",
+        quick_recipe_minutes: int = 30,
+        related_recipes_count: int = 4,
+        language: str = "en",
+        verify_ssl: bool = True,
+        request_timeout: int = 15,
+    ):
+        self.url = url
+        self.api_token = api_token
+        self.sync_interval_minutes = sync_interval_minutes
+        self.sync_on_startup = sync_on_startup
+        self.startup_delay_seconds = startup_delay_seconds
+        self.target_folder = target_folder
+        self.sync_recipes = sync_recipes
+        self.sync_mealplans = sync_mealplans
+        self.sync_shopping_lists = sync_shopping_lists
+        self.sync_cookbooks = sync_cookbooks
+        self.download_images = download_images
+        self.mealplan_days_past = mealplan_days_past
+        self.mealplan_days_ahead = mealplan_days_ahead
+        self.archive_deleted = archive_deleted
+        self.tag_prefix = tag_prefix
+        self.quick_recipe_minutes = quick_recipe_minutes
+        self.related_recipes_count = related_recipes_count
+        self.language = language
+        self.verify_ssl = verify_ssl
+        self.request_timeout = request_timeout
 
     @classmethod
     def load(cls, ctx_config: Any = None) -> "MealieSyncConfig":
@@ -1049,21 +1068,36 @@ class VaultAdapter:
 # Sync Engine & Intelligent Markdown Generators
 # ---------------------------------------------------------------------------
 
-@dataclass
 class SyncStats:
-    started_at: str = ""
-    finished_at: str = ""
-    duration_seconds: float = 0.0
-    recipes_total: int = 0
-    recipes_fetched: int = 0
-    recipes_written: int = 0
-    recipes_archived: int = 0
-    images_downloaded: int = 0
-    mealplans_synced: int = 0
-    shopping_lists_synced: int = 0
-    cookbooks_synced: int = 0
-    indexes_written: int = 0
-    errors: List[str] = field(default_factory=list)
+    def __init__(
+        self,
+        started_at: str = "",
+        finished_at: str = "",
+        duration_seconds: float = 0.0,
+        recipes_total: int = 0,
+        recipes_fetched: int = 0,
+        recipes_written: int = 0,
+        recipes_archived: int = 0,
+        images_downloaded: int = 0,
+        mealplans_synced: int = 0,
+        shopping_lists_synced: int = 0,
+        cookbooks_synced: int = 0,
+        indexes_written: int = 0,
+        errors: Optional[List[str]] = None,
+    ):
+        self.started_at = started_at
+        self.finished_at = finished_at
+        self.duration_seconds = duration_seconds
+        self.recipes_total = recipes_total
+        self.recipes_fetched = recipes_fetched
+        self.recipes_written = recipes_written
+        self.recipes_archived = recipes_archived
+        self.images_downloaded = images_downloaded
+        self.mealplans_synced = mealplans_synced
+        self.shopping_lists_synced = shopping_lists_synced
+        self.cookbooks_synced = cookbooks_synced
+        self.indexes_written = indexes_written
+        self.errors: List[str] = list(errors) if errors is not None else []
 
     def to_dict(self) -> Dict[str, Any]:
         return {

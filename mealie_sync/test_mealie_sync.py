@@ -575,6 +575,37 @@ class MealieSyncIntegrationTests(unittest.TestCase):
         self.assertEqual(result["status"], "partial")
         self.assertIn("401", plugin._last_error or "")
 
+    def test_dynamic_importlib_loading_without_sys_modules(self):
+        """Regression test: NoteDiscovery loads plugins via spec_from_file_location
+        without registering them in sys.modules."""
+        import importlib.util
+
+        plugin_file = Path(__file__).resolve().parent / "mealie_sync.py"
+        spec = importlib.util.spec_from_file_location("nd_dynamic_mealie_sync", plugin_file)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        # Intentionally DO NOT add to sys.modules (mimics NoteDiscovery's plugin loader)
+        spec.loader.exec_module(module)
+
+        plugin = module.Plugin()
+        ctx = FakeContext(
+            self.notes_dir,
+            config={
+                "plugins": {
+                    "mealie_sync": {
+                        "url": self.base_url,
+                        "api_token": self.state.token,
+                        "sync_on_startup": False,
+                        "sync_interval_minutes": 0,
+                    }
+                }
+            },
+        )
+        plugin.setup(ctx)
+        result = plugin.run_sync()
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["stats"]["recipes_total"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()
